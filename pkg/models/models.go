@@ -1,16 +1,15 @@
 package models
 
-import "time"
-
+// BreachResult represents a quick breach check result
 type BreachResult struct {
-	Query     string    `json:"query"`
-	Found     bool      `json:"found"`
-	Breaches  []string  `json:"breaches,omitempty"`
-	RawLeaks  []string  `json:"raw_leaks,omitempty"`
-	Timestamp time.Time `json:"timestamp"`
-	Source    string    `json:"source"`
+	Query     string   `json:"query"`
+	Found     bool     `json:"found"`
+	Breaches  []string `json:"breaches,omitempty"`
+	Timestamp string   `json:"timestamp"`
+	Source    string   `json:"source"`
 }
 
+// BreachDetails provides detailed information about a breach
 type BreachDetails struct {
 	Name         string `json:"name"`
 	Domain       string `json:"domain,omitempty"`
@@ -22,15 +21,16 @@ type BreachDetails struct {
 	Verified     bool   `json:"verified,omitempty"`
 }
 
+// BreachAnalytics provides analytics for an email
 type BreachAnalytics struct {
 	Email         string          `json:"email"`
 	TotalBreaches int             `json:"total_breaches"`
 	Breaches      []BreachDetails `json:"breaches,omitempty"`
 	ExposedData   []string        `json:"exposed_data,omitempty"`
 	YearBreakdown map[string]int  `json:"year_breakdown,omitempty"`
-	RawLeaks      []string        `json:"raw_leaks,omitempty"`
 }
 
+// PasswordCheckResult represents password exposure check
 type PasswordCheckResult struct {
 	Password string `json:"-"`
 	Exposed  bool   `json:"exposed"`
@@ -39,6 +39,7 @@ type PasswordCheckResult struct {
 	CharInfo string `json:"char_info,omitempty"`
 }
 
+// BreachInfo represents info about a known breach
 type BreachInfo struct {
 	Name        string   `json:"breachID"`
 	Domain      string   `json:"domain,omitempty"`

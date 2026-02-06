@@ -21,10 +21,12 @@ const (
 	timeout         = 10 * time.Second
 )
 
+// Client handles XposedOrNot API requests
 type Client struct {
 	httpClient *http.Client
 }
 
+// NewClient creates a new XposedOrNot API client
 func NewClient() *Client {
 	return &Client{
 		httpClient: &http.Client{
@@ -33,6 +35,7 @@ func NewClient() *Client {
 	}
 }
 
+// CheckEmail checks if an email has been involved in breaches
 func (c *Client) CheckEmail(email string) (*models.BreachResult, error) {
 	url := fmt.Sprintf("%s/v1/check-email/%s", baseURL, email)
 
@@ -55,10 +58,11 @@ func (c *Client) CheckEmail(email string) (*models.BreachResult, error) {
 
 	result := &models.BreachResult{
 		Query:     email,
-		Timestamp: time.Now(),
+		Timestamp: time.Now().Format(time.RFC3339),
 		Source:    "xposedornot",
 	}
 
+	// Check for "Not found" error
 	if resp.StatusCode == 404 || strings.Contains(string(body), "Not found") {
 		result.Found = false
 		return result, nil
@@ -68,6 +72,7 @@ func (c *Client) CheckEmail(email string) (*models.BreachResult, error) {
 		return nil, fmt.Errorf("API error: %d", resp.StatusCode)
 	}
 
+	// Parse response
 	var apiResp struct {
 		Breaches [][]string `json:"breaches"`
 	}
@@ -83,6 +88,7 @@ func (c *Client) CheckEmail(email string) (*models.BreachResult, error) {
 	return result, nil
 }
 
+// GetAnalytics gets detailed breach analytics for an email
 func (c *Client) GetAnalytics(email string) (*models.BreachAnalytics, error) {
 	url := fmt.Sprintf("%s/v1/breach-analytics?email=%s", baseURL, email)
 
@@ -103,6 +109,7 @@ func (c *Client) GetAnalytics(email string) (*models.BreachAnalytics, error) {
 		return nil, err
 	}
 
+	// Check for "Not found" error
 	if resp.StatusCode == 404 || strings.Contains(string(body), "Not found") {
 		return &models.BreachAnalytics{
 			Email:         email,
@@ -114,6 +121,7 @@ func (c *Client) GetAnalytics(email string) (*models.BreachAnalytics, error) {
 		return nil, fmt.Errorf("API error: %d", resp.StatusCode)
 	}
 
+	// Parse the complex response
 	var apiResp struct {
 		BreachesSummary struct {
 			Site string `json:"site"`
@@ -149,6 +157,7 @@ func (c *Client) GetAnalytics(email string) (*models.BreachAnalytics, error) {
 		YearBreakdown: make(map[string]int),
 	}
 
+	// Extract breach details
 	exposedDataSet := make(map[string]bool)
 	for _, b := range apiResp.ExposedBreaches.BreachesDetails {
 		detail := models.BreachDetails{
@@ -163,6 +172,7 @@ func (c *Client) GetAnalytics(email string) (*models.BreachAnalytics, error) {
 		}
 		analytics.Breaches = append(analytics.Breaches, detail)
 
+		// Collect exposed data types
 		for _, d := range strings.Split(b.XposedData, ";") {
 			d = strings.TrimSpace(d)
 			if d != "" {
@@ -175,6 +185,7 @@ func (c *Client) GetAnalytics(email string) (*models.BreachAnalytics, error) {
 		analytics.ExposedData = append(analytics.ExposedData, d)
 	}
 
+	// Extract year breakdown
 	if len(apiResp.BreachMetrics.YearwiseDetails) > 0 {
 		for k, v := range apiResp.BreachMetrics.YearwiseDetails[0] {
 			if v > 0 {
@@ -187,11 +198,14 @@ func (c *Client) GetAnalytics(email string) (*models.BreachAnalytics, error) {
 	return analytics, nil
 }
 
+// CheckPassword checks if a password has been exposed using anonymized hash
 func (c *Client) CheckPassword(password string) (*models.PasswordCheckResult, error) {
+	// Calculate Legacy Keccak-512 hash
 	hash := sha3.NewLegacyKeccak512()
 	hash.Write([]byte(password))
 	fullHash := hex.EncodeToString(hash.Sum(nil))
 
+	// Use first 10 characters for anonymous lookup (case-insensitive usually, but doc uses lowercase)
 	anonHash := strings.ToLower(fullHash[:10])
 
 	url := fmt.Sprintf("%s/api/v1/pass/anon/%s", passwordBaseURL, anonHash)
@@ -218,6 +232,7 @@ func (c *Client) CheckPassword(password string) (*models.PasswordCheckResult, er
 		Password: strings.Repeat("*", len(password)),
 	}
 
+	// Check for "Not found" error
 	if resp.StatusCode == 404 || strings.Contains(string(body), "Not found") {
 		result.Exposed = false
 		return result, nil
@@ -227,6 +242,7 @@ func (c *Client) CheckPassword(password string) (*models.PasswordCheckResult, er
 		return nil, fmt.Errorf("API error: %d", resp.StatusCode)
 	}
 
+	// Parse response
 	var apiResp struct {
 		SearchPassAnon struct {
 			Anon     string `json:"anon"`
@@ -248,6 +264,7 @@ func (c *Client) CheckPassword(password string) (*models.PasswordCheckResult, er
 	return result, nil
 }
 
+// ListBreaches returns all known breaches
 func (c *Client) ListBreaches() ([]models.BreachInfo, error) {
 	url := fmt.Sprintf("%s/v1/breaches", baseURL)
 
@@ -281,7 +298,9 @@ func (c *Client) ListBreaches() ([]models.BreachInfo, error) {
 	return apiResp.ExposedBreaches, nil
 }
 
+// parsePasswordStrength parses the character info to determine strength
 func parsePasswordStrength(charInfo string) string {
+	// Format: "D:6;A:0;S:0;L:6" (Digits, Alphabets, Special, Length)
 	parts := strings.Split(charInfo, ";")
 	var digits, alpha, special, length int
 
@@ -303,6 +322,7 @@ func parsePasswordStrength(charInfo string) string {
 		}
 	}
 
+	// Simple strength calculation
 	score := 0
 	if length >= 12 {
 		score += 2

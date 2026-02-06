@@ -36,20 +36,6 @@ func renderBreachResultMinimal(result *models.BreachResult) string {
 			output.WriteString(valueStyle.Render(strings.Join(result.Breaches, ", ")))
 			output.WriteString("\n")
 		}
-
-		if len(result.RawLeaks) > 0 {
-			output.WriteString("  ")
-			output.WriteString(highlightStyle.Render("<!> raw leaks (blackhat):"))
-			output.WriteString("\n")
-			maxLeaks := 5
-			for i, leak := range result.RawLeaks {
-				if i >= maxLeaks {
-					output.WriteString(fmt.Sprintf("    %s\n", dimStyle.Render(fmt.Sprintf("... and %d more", len(result.RawLeaks)-maxLeaks))))
-					break
-				}
-				output.WriteString(fmt.Sprintf("    %s\n", valueStyle.Render(leak)))
-			}
-		}
 	} else {
 		output.WriteString("  ")
 		output.WriteString(safeStyle.Render("<✓> no breaches found"))
@@ -73,32 +59,22 @@ func renderAnalyticsMinimal(analytics *models.BreachAnalytics) string {
 		return output.String()
 	}
 
+	// Summary line
 	output.WriteString("  ")
 	output.WriteString(breachStyle.Render(fmt.Sprintf("<!> %d breaches found", analytics.TotalBreaches)))
 	output.WriteString("\n")
+
+	// Exposed data types
 	if len(analytics.ExposedData) > 0 {
 		output.WriteString("  ")
+		output.WriteString(labelStyle.Render("exposed: "))
 		output.WriteString(valueStyle.Render(strings.Join(analytics.ExposedData, ", ")))
 		output.WriteString("\n")
 	}
 
-	if len(analytics.RawLeaks) > 0 {
-		output.WriteString("  ")
-		output.WriteString(highlightStyle.Render("<!> raw leaks (blackhat):"))
-		output.WriteString("\n")
-		maxLeaks := 10
-		for i, leak := range analytics.RawLeaks {
-			if i >= maxLeaks {
-				output.WriteString(fmt.Sprintf("    %s\n", dimStyle.Render(fmt.Sprintf("... and %d more", len(analytics.RawLeaks)-maxLeaks))))
-				break
-			}
-			output.WriteString(fmt.Sprintf("    %s\n", valueStyle.Render(leak)))
-		}
-		output.WriteString("\n")
-	}
-
 	output.WriteString("\n")
 
+	// Breach details
 	for _, breach := range analytics.Breaches {
 		output.WriteString("  ")
 		output.WriteString(dimStyle.Render("┌ "))
